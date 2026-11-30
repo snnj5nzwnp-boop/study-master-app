@@ -234,3 +234,137 @@ test('静的アセットをキャッシュから取得し、保存した問題�
   } finally { dom.window.close() }
   assert.deepEqual(unexpectedNetwork, [])
 })
+
+const v2Sample = JSON.parse(await readFile('examples/sample-v2.json', 'utf8'))
+const selectValue = (dom, label, value) => {
+  const w = dom.window
+  const select = [...w.document.querySelectorAll('main select')].find(el => el.parentElement.textContent.startsWith(label))
+  assert.ok(select, label)
+  select.value = value
+  select.dispatchEvent(new w.Event('change', { bubbles: true }))
+}
+const editValue = (dom, label, value) => {
+  const w = dom.window
+  const input = [...w.document.querySelectorAll('main input')].find(el => el.parentElement.textContent === label)
+  assert.ok(input, label)
+  Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(input, value)
+  input.dispatchEvent(new w.Event('input', { bubbles: true }))
+}
+
+test('未知の教科のカード、細分類、0件、重複分野と学習記録を扱える', async () => {
+  const dom = await loaded()
+  try {
+    await importBank(dom, v2Sample)
+    await click(dom, '学習', 'nav button')
+    assert.ok(displayed(dom, '総合学習'))
+    assert.ok(displayed(dom, '信号の意味と色を確認します。'))
+    assert.ok(displayed(dom, '2問 · 習得率 0%'))
+    await click(dom, '基地の信号')
+    selectValue(dom, '問題の種類', 'meaning_to_signal')
+    await waitFor(() => displayed(dom, '出題対象 1問'))
+    const choices = [...dom.window.document.querySelectorAll('fieldset input[type=checkbox]')]
+    for (const label of ['一問一答', '記述']) choices.find(input => input.parentElement.textContent === label).click()
+    await waitFor(() => displayed(dom, '条件に一致する問題がありません。'))
+    assert.ok(dom.window.document.querySelector('.start button').disabled)
+    selectValue(dom, '問題の種類', 'signal_to_meaning')
+    await click(dom, '1問の学習をはじめる')
+    const correctOption = [...dom.window.document.querySelectorAll('button.option')].find(el => el.textContent.endsWith('観測開始'))
+    assert.ok(correctOption)
+    correctOption.click()
+    await waitFor(() => get(dom, 'records')?.attempts.length === 1)
+    await click(dom, '学習を終了')
+    await click(dom, '成績', 'nav button')
+    assert.ok(displayed(dom, '分野別成績'))
+    assert.equal([...dom.window.document.querySelectorAll('.unit-list p')].filter(p => p.textContent.includes('解答 1回')).length, 2)
+    assert.ok(displayed(dom, '累計 1 問を学習 · 解答 1 回'))
+  } finally { dom.window.close() }
+})
+
+test('既存v1で分野を編集・追加・削除・書き出し・復元しても記録を維持する', async () => {
+  const bankId = '4'.repeat(32)
+  const key = JSON.stringify(['bank', bankId, sampleBank.questions[0].id])
+  const records = { version: 1, attempts: [{ key, at: '2026-01-01T00:00:00Z', correct: true }], favorites: [key] }
+  const library = { banks: [{ ...sampleBank, bankId }], selectedId: bankId }
+  const dom = await loaded({ [prefix + 'library']: JSON.stringify(library), [prefix + 'records']: JSON.stringify(records) })
+  try {
+    await click(dom, '設定', 'nav button')
+    await click(dom, '用語・制度を編集')
+    editValue(dom, '表示名', '形の復習')
+    selectValue(dom, 'アイコン', 'zap')
+    await click(dom, '学習分野を保存')
+    await waitFor(() => displayed(dom, '形の復習'))
+    await click(dom, '学習分野を追加')
+    editValue(dom, '表示名', '確認用')
+    await click(dom, '学習分野を保存')
+    await click(dom, '確認用を削除')
+    assert.deepEqual(get(dom, 'library'), library)
+    assert.deepEqual(get(dom, 'records'), records)
+    const restored = await loaded(snapshot(dom))
+    try {
+      await click(restored, '学習', 'nav button')
+      assert.ok(displayed(restored, '形の復習'))
+      await click(restored, '設定', 'nav button')
+      await click(restored, '問題を管理')
+      let exported
+      restored.window.Blob = class { constructor(parts) { exported = JSON.parse(parts[0]) } }
+      restored.window.URL.createObjectURL = () => 'blob:mock'
+      restored.window.URL.revokeObjectURL = () => {}
+      restored.window.HTMLAnchorElement.prototype.click = () => {}
+      await click(restored, 'エクスポート')
+      assert.equal(exported.bankId, bankId)
+      assert.equal(exported.schemaVersion, 2)
+      assert.equal(exported.studyGroups[0].label, '形の復習')
+      assert.equal(exported.studyGroups[0].icon, 'zap')
+      assert.deepEqual(exported.questions, library.banks[0].questions)
+      await click(restored, '設定')
+      await click(restored, '初期設定に戻す')
+      assert.ok(displayed(restored, '用語・制度'))
+      assert.deepEqual(get(restored, 'records'), records)
+    } finally { restored.window.close() }
+  } finally { dom.window.close() }
+})
+
+test('不正な分野のインポートを拒否し、不正な端末設定は既定値に戻す', async () => {
+  const bankId = '5'.repeat(32)
+  const library = { banks: [{ ...v2Sample, bankId }], selectedId: bankId }
+  const dom = await loaded({
+    [prefix + 'library']: JSON.stringify(library),
+    [prefix + 'studyGroups']: JSON.stringify({ [bankId]: [{ id: 'x', label: '危険な設定', icon: 'http://example.com' }] }),
+  })
+  try {
+    await click(dom, '学習', 'nav button')
+    assert.ok(displayed(dom, '基地の信号'))
+    assert.ok(!displayed(dom, '危険な設定'))
+    await click(dom, '設定', 'nav button')
+    await click(dom, '問題を管理')
+    await selectFile(dom, JSON.stringify({ ...v2Sample, studyGroups: [{}] }))
+    await waitFor(() => displayed(dom, '学習分野のID'))
+    assert.deepEqual(get(dom, 'library'), library)
+  } finally { dom.window.close() }
+})
+
+test('PWA更新時に新しいキャッシュを用意し、旧キャッシュだけを削除する', async () => {
+  const handlers = new Map()
+  const names = new Set(['study-master:' + scope + ':old', 'unrelated'])
+  let current
+  runInNewContext(await readFile('dist/sw.js', 'utf8'), {
+    URL,
+    self: { registration: { scope }, clients: { claim: async () => {} }, addEventListener: (name, handler) => handlers.set(name, handler) },
+    caches: {
+      open: async name => ({ addAll: async urls => {
+        assert.ok(urls.includes(scope + bundlePath))
+        names.add(name)
+        current = name
+      } }),
+      keys: async () => [...names],
+      delete: async name => names.delete(name),
+    },
+  })
+  for (const type of ['install', 'activate']) {
+    let completion
+    handlers.get(type)({ waitUntil: promise => { completion = promise } })
+    await completion
+  }
+  assert.match(current, /:[0-9a-f]{16}$/)
+  assert.deepEqual([...names].sort(), [current, 'unrelated'].sort())
+})

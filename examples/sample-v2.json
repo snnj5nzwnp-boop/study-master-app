@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "title": "空想の観測基地",
+  "subject": "架空の観測実習",
+  "units": [
+    { "id": "signals", "title": "信号の読み方" },
+    { "id": "setup", "title": "観測の準備" }
+  ],
+  "questions": [
+    {
+      "id": "signal-blue",
+      "unitId": "signals",
+      "subject": "架空の観測実習",
+      "question": "この架空の基地では、青い信号は何を表す？",
+      "answer": "観測開始",
+      "acceptedAnswers": ["開始"],
+      "choices": ["観測開始", "観測終了", "点検中", "通信遮断"],
+      "explanation": "この問題集では、青い信号を観測開始の合図と決めています。",
+      "source": { "type": "signal_to_meaning" },
+      "category": "signal",
+      "priority": "normal",
+      "modes": ["flashcard", "text_input"]
+    },
+    {
+      "id": "signal-end",
+      "unitId": "signals",
+      "subject": "架空の観測実習",
+      "question": "この架空の基地では、観測終了を表す信号の色は？",
+      "answer": "白",
+      "acceptedAnswers": ["白色"],
+      "explanation": "この問題集では、白い信号を観測終了の合図と決めています。",
+      "source": { "type": "meaning_to_signal" },
+      "category": "signal",
+      "priority": "normal",
+      "modes": ["flashcard", "text_input"]
+    }
+  ],
+  "orderingQuestions": [
+    {
+      "id": "setup-order",
+      "unitId": "setup",
+      "question": "この架空の基地での観測準備を順に並べよう。",
+      "items": [{ "label": "記録を始める" }, { "label": "時計を合わせる" }, { "label": "観測表を開く" }],
+      "correctOrder": ["時計を合わせる", "観測表を開く", "記録を始める"],
+      "explanation": "先に時刻をそろえてから観測表を開き、記録を始めます。"
+    }
+  ],
+  "studyGroups": [
+    {
+      "id": "signals",
+      "label": "基地の信号",
+      "description": "信号の意味と色を確認します。",
+      "icon": "zap",
+      "color": "violet",
+      "questionTypes": ["signal_to_meaning", "meaning_to_signal"],
+      "questionCategories": ["signal"],
+      "allowedModes": ["flash", "choice", "text"],
+      "enabled": true,
+      "order": 10
+    },
+    {
+      "id": "essentials",
+      "label": "観測の基本",
+      "description": "観測開始の合図と準備の順番を確認します。",
+      "icon": "list",
+      "color": "green",
+      "questionIds": ["signal-blue", "setup-order"],
+      "includeOrdering": true,
+      "allowedModes": ["text", "order"],
+      "order": 20
+    }
+  ]
+}

@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Study Master 問題集",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "title",
+    "subject",
+    "units",
+    "questions",
+    "orderingQuestions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "bankId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unit"
+      },
+      "minItems": 1
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    },
+    "orderingQuestions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ordering"
+      }
+    },
+    "studyGroups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/studyGroup"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "schemaVersion": {
+        "const": 2
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "studyGroups"
+    ]
+  },
+  "else": {
+    "properties": {
+      "studyGroups": false
+    }
+  },
+  "$defs": {
+    "unit": {
+      "type": "object",
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": [
+        "id",
+        "unitId",
+        "question",
+        "explanation",
+        "subject",
+        "source",
+        "category",
+        "priority",
+        "answer",
+        "acceptedAnswers",
+        "modes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unitId": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "question": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "worksheetNumber": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "category": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "priority": {
+          "enum": [
+            "high",
+            "normal"
+          ]
+        },
+        "answer": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "acceptedAnswers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "items": false
+      }
+    },
+    "ordering": {
+      "type": "object",
+      "required": [
+        "id",
+        "unitId",
+        "question",
+        "explanation",
+        "items",
+        "correctOrder"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unitId": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "question": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          "minItems": 2
+        },
+        "correctOrder": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        }
+      }
+    },
+    "studyGroup": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "enum": [
+            "book",
+            "layers",
+            "pencil",
+            "list",
+            "zap",
+            "order"
+          ]
+        },
+        "color": {
+          "enum": [
+            "blue",
+            "violet",
+            "green",
+            "orange",
+            "rose"
+          ]
+        },
+        "questionTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "questionCategories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "questionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "includeOrdering": {
+          "type": "boolean"
+        },
+        "allowedModes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "flash",
+              "choice",
+              "text",
+              "order"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
