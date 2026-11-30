@@ -1,0 +1,10 @@
+{
+  "id": "./", "name": "Study Master", "short_name": "Study Master",
+  "description": "高校生向けの定期考査対策", "lang": "ja",
+  "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f4f7fc", "theme_color": "#111d39",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
