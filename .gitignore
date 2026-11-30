@@ -6,6 +6,8 @@ dist/
 !package.json
 !package-lock.json
 !tsconfig.json
+!/question-bank.schema.json
+!/examples/sample-v2.json
 *.jsonl
 *.ndjson
 *.bak

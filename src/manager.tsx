@@ -6,9 +6,9 @@ const newQuestion = (bank: StoredBank, order: boolean): Item => order
   ? { id: '', unitId: bank.units[0].id, question: '', explanation: '', items: [{label:''},{label:''}], correctOrder: ['',''] }
   : { id: '', subject: bank.subject, unitId: bank.units[0].id, question: '', explanation: '', source: {}, category: 'term', priority: 'normal', answer: '', acceptedAnswers: [], modes: ['flashcard','text_input'] }
 
-export function Manager({ bank, saveBank, removeBank, download, bankSelect, importButton, onBack }: {
+export function Manager({ bank, saveBank, removeBank, exportBank, bankSelect, importButton, onBack }: {
   bank: StoredBank; saveBank: (bank: StoredBank) => boolean; removeBank: () => void
-  download: (name: string, value: unknown) => void; bankSelect: ReactNode; importButton: ReactNode; onBack: () => void
+  exportBank: () => void; bankSelect: ReactNode; importButton: ReactNode; onBack: () => void
 }) {
   const [search, setSearch] = useState('')
   const [unit, setUnit] = useState('')
@@ -59,7 +59,7 @@ export function Manager({ bank, saveBank, removeBank, download, bankSelect, impo
     </section> : <>
       <section className="card panel stack">
         <div className="actions"><button className="primary" onClick={() => begin(newQuestion(bank,false))}><Plus size={18}/>通常問題</button><button className="secondary" onClick={() => begin(newQuestion(bank,true))}><Plus size={18}/>並べ替え問題</button>
-          <button className="secondary" onClick={() => download('study-master-bank-' + bank.title + '.json', bank)}><Download size={18}/>エクスポート</button>
+          <button className="secondary" onClick={exportBank}><Download size={18}/>エクスポート</button>
           {importButton}
           <button className="secondary" onClick={removeBank}><Trash2 size={18}/>問題集を削除</button>
         </div>
@@ -67,7 +67,7 @@ export function Manager({ bank, saveBank, removeBank, download, bankSelect, impo
         <div className="form-grid"><label>単元<select value={bank.units.some(u => u.id === unit) ? unit : ''} onChange={e => setUnit(e.target.value)}><option value="">すべて</option>
           {bank.units.map(u => <option value={u.id} key={u.id}>{u.title}</option>)}</select></label>
           <label>種類<select value={type} onChange={e => setType(e.target.value)}><option value="">すべて</option>
-            {[['term','用語'],['number','数字'],['year','年号'],['article','条文'],['order','並べ替え'],['check','要確認']].map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label></div>
+            {[['term','用語'],['number','数字'],['year','年号'],['article','条文'],['order','並べ替え'],['check','要確認'], ...[...new Set(bank.questions.map(q => q.category))].filter(category => !['term','number','year','article','order','check'].includes(category)).map(category => [category, category])].map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label></div>
       </section>
       <section className="card panel"><h2>問題一覧 <span className="muted">{items.length}問</span></h2>
         {items.map(q => <div className="line management-row" key={q.id}><div><small>{q.id}</small> {needsCheck(q) && <span className="warning">要確認</span>}<p>{q.question}</p></div>

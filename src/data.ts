@@ -1,9 +1,57 @@
+export const formatLabels = { flash: '一問一答', choice: '4択', text: '記述', order: '並べ替え' } as const
+export type GroupFormat = keyof typeof formatLabels
+export const groupFormats = Object.keys(formatLabels) as GroupFormat[]
+export const iconNames = ['book', 'layers', 'pencil', 'list', 'zap', 'order'] as const
+export const colors = ['blue', 'violet', 'green', 'orange', 'rose'] as const
+export interface StudyGroup {
+  id: string
+  label: string
+  description?: string
+  icon?: typeof iconNames[number]
+  color?: typeof colors[number]
+  questionTypes?: string[]
+  questionCategories?: string[]
+  questionIds?: string[]
+  includeOrdering?: boolean
+  allowedModes?: GroupFormat[]
+  enabled?: boolean
+  order?: number
+}
+
+const groupKeys = ['id', 'label', 'description', 'icon', 'color', 'questionTypes', 'questionCategories',
+  'questionIds', 'includeOrdering', 'allowedModes', 'enabled', 'order']
+const nonempty = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
+const uniqueStrings = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every(nonempty) && new Set(v).size === v.length
+const optionalChoice = (v: unknown, choices: readonly string[]) => v === undefined || (typeof v === 'string' && choices.includes(v))
+export function parseGroups(value: unknown): StudyGroup[] {
+  if (!Array.isArray(value)) throw Error('学習分野は配列で指定してください。')
+  const ids = new Set<string>()
+  for (const group of value) {
+    if (!group || typeof group !== 'object' || Array.isArray(group) ||
+      Object.keys(group).some(key => !groupKeys.includes(key)) ||
+      !nonempty(group.id) || ids.has(group.id) || !nonempty(group.label) ||
+      (group.description !== undefined && typeof group.description !== 'string') ||
+      !optionalChoice(group.icon, iconNames) || !optionalChoice(group.color, colors) ||
+      [group.questionTypes, group.questionCategories, group.questionIds].some(list => list !== undefined && !uniqueStrings(list)) ||
+      (group.allowedModes !== undefined && (!uniqueStrings(group.allowedModes) || !group.allowedModes.length ||
+        !group.allowedModes.every((mode: string) => optionalChoice(mode, groupFormats)))) ||
+      (group.includeOrdering !== undefined && typeof group.includeOrdering !== 'boolean') ||
+      (group.enabled !== undefined && typeof group.enabled !== 'boolean') ||
+      (group.order !== undefined && !Number.isSafeInteger(group.order))) {
+      throw Error('学習分野のID、表示設定、抽出条件、または解答形式を確認してください。')
+    }
+    ids.add(group.id)
+  }
+  return value as StudyGroup[]
+}
+
 export interface Unit { id: string; title: string; sourceImage?: string; questionCount?: number }
 interface BaseQuestion { id: string; unitId: string; question: string; explanation: string; verification?: string }
 export interface Question extends BaseQuestion {
   subject: string
   source: { worksheetNumber?: number | string; [key: string]: unknown }
-  category: 'term' | 'number' | 'year' | 'article'
+  category: string
   priority: 'high' | 'normal'
   answer: string
   acceptedAnswers: string[]
@@ -16,7 +64,7 @@ export interface Ordering extends BaseQuestion {
 }
 export type Item = Question | Ordering
 export interface Bank {
-  schemaVersion: 1; title: string; subject: string; bankId?: string; sourcePolicy?: unknown
+  schemaVersion: 1 | 2; studyGroups?: StudyGroup[]; title: string; subject: string; bankId?: string; sourcePolicy?: unknown
   units: Unit[]; questions: Question[]; orderingQuestions: Ordering[]; statistics?: unknown
 }
 export const isOrdering = (q: Item): q is Ordering => 'items' in q
@@ -27,7 +75,7 @@ export const answerMatches = (q: Question, answer: string) =>
 export const correctOrder = (q: Ordering, values: string[]) =>
   q.correctOrder.length === values.length && q.correctOrder.every((name, i) => name === values[i])
 export function numericKind(q: Item) {
-  if (isOrdering(q) || q.category === 'term') return ''
+  if (isOrdering(q) || !['number','year','article'].includes(q.category)) return ''
   if (q.category === 'year') return '年号'
   if (q.category === 'article') return '条文番号'
   const answer = normalize(q.answer)
@@ -63,9 +111,9 @@ export function parseLibrary(value: unknown): Library {
 }
 
 export function parseBank(value: unknown): Bank {
-  if (!object(value) || value.schemaVersion !== 1 || !string(value.subject) || !string(value.title) ||
+  if (!object(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2) || !string(value.subject) || !string(value.title) ||
     (value.bankId !== undefined && !bankIdValid(value.bankId)) || !Array.isArray(value.units) || !value.units.length || !Array.isArray(value.questions) || !Array.isArray(value.orderingQuestions)) {
-    throw Error('schemaVersion 1 の問題データを選択してください。')
+    throw Error('schemaVersion 1 または 2 の問題データを選択してください。')
   }
   const units = new Set<string>()
   for (const u of value.units) {
@@ -80,8 +128,7 @@ export function parseBank(value: unknown): Bank {
     return true
   }
   for (const q of value.questions) {
-    if (!base(q) || q.items !== undefined || q.subject !== value.subject || typeof q.category !== 'string' ||
-      !['term','number','year','article'].includes(q.category) || (q.priority !== 'high' && q.priority !== 'normal') || !string(q.answer) || !strings(q.acceptedAnswers) || !strings(q.modes) ||
+    if (!base(q) || q.items !== undefined || q.subject !== value.subject || !string(q.category) || (q.priority !== 'high' && q.priority !== 'normal') || !string(q.answer) || !strings(q.acceptedAnswers) || !strings(q.modes) ||
       !object(q.source) || (q.source.worksheetNumber != null && (!string(q.source.worksheetNumber) && !(typeof q.source.worksheetNumber === 'number' && Number.isFinite(q.source.worksheetNumber)))) ||
       (q.choices !== undefined && (!strings(q.choices) || q.choices.length !== 4 ||
         new Set(q.choices).size !== 4 || !q.choices.includes(q.answer)))) {
@@ -95,6 +142,8 @@ export function parseBank(value: unknown): Bank {
       throw Error('並べ替え問題の項目、正答順、単元ID、または問題IDを確認してください。')
     }
   }
+  if (value.schemaVersion === 2) parseGroups(value.studyGroups)
+  else if (value.studyGroups !== undefined) throw Error('学習分野を指定するには schemaVersion 2 を使用してください。')
   return value as unknown as Bank
 }
 export function withStatistics<T extends Bank>(bank: T): T {
@@ -106,7 +155,7 @@ export function withStatistics<T extends Bank>(bank: T): T {
       supplementaryQuestions: bank.questions.filter(q => q.source.worksheetNumber == null).length,
       multipleChoiceQuestions: bank.questions.filter(q => q.choices).length,
       orderingQuestions: bank.orderingQuestions.length,
-      categories: Object.fromEntries(['term','year','number','article'].map(c => [c, bank.questions.filter(q => q.category === c).length])),
+      categories: Object.fromEntries([...new Set(['term','year','number','article', ...bank.questions.map(q => q.category)])].map(c => [c, bank.questions.filter(q => q.category === c).length])),
     },
   }
 }

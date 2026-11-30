@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "tsx --test scripts/*.test.ts",
     "test:build": "node --test scripts/build-smoke.mjs"

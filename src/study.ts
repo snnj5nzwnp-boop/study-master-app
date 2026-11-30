@@ -1,8 +1,9 @@
-import { allItems, isOrdering, keyFor, needsCheck, numericKind, type StoredBank, type Item } from './data'
+import { groupFormatsFor, groupMatches, sourceType } from './groups'
+import { allItems, isOrdering, keyFor, needsCheck, numericKind, type StoredBank, type Item, type GroupFormat, type StudyGroup } from './data'
 
-export type Mode = 'flash' | 'choice' | 'text' | 'numbers' | 'order' | 'review' | 'exam'
+export type Mode = 'flash' | 'choice' | 'text' | 'numbers' | 'order' | 'review' | 'exam' | 'group'
 export type Rating = 'known' | 'uncertain' | 'unknown'
-export type Format = 'flash' | 'choice' | 'text' | 'order'
+export type Format = GroupFormat
 export interface Attempt { id?: string; key: string; at: string; correct: boolean | null; rating?: Rating }
 export interface Records { version: 1; attempts: Attempt[]; favorites: string[] }
 export interface RecordEntry {
@@ -70,6 +71,7 @@ export function shuffle<T>(input: readonly T[]): T[] {
   return result
 }
 export interface Filters {
+  group?: StudyGroup; type?: string; favoriteOnly?: boolean
   units: string[]; count: number; sort: 'random' | 'worksheet' | 'priority'
   numeric: boolean; unlearned: boolean; weakOnly: boolean; exclude: boolean
   kind: string; review: 'weak' | 'incorrect' | 'rating' | 'new' | 'favorite'; formats: Format[]
@@ -81,10 +83,15 @@ export const defaults: Filters = {
 export function eligible(bank: StoredBank, mode: Mode, f: Filters, records: Map<string, RecordEntry>) {
   return allItems(bank).filter(q => {
     const e = records.get(keyFor(bank.bankId, q.id))
+    if (f.favoriteOnly && !e?.favorite) return false
+    if (f.type && sourceType(q) !== f.type) return false
+    if (mode === 'group' && (!f.group || !groupMatches(f.group, q) ||
+      !groupFormatsFor(f.group, q).some(format => f.formats.includes(format)))) return false
     if (f.units.length && !f.units.includes(q.unitId)) return false
     if (f.exclude && needsCheck(q)) return false
     if ((f.numeric || mode === 'numbers') && (!numericKind(q) || (mode === 'numbers' && f.kind && numericKind(q) !== f.kind))) return false
     if ((f.unlearned && e?.attempts) || (f.weakOnly && !weak(e))) return false
+    if (mode === 'group') return true
     if (mode === 'order') return isOrdering(q)
     if (mode === 'choice') return !isOrdering(q) && !!q.choices
     if (mode === 'review') {
@@ -116,7 +123,8 @@ export function prepare(bank: StoredBank, mode: Mode, f: Filters, records: Map<s
     Number(!!records.get(keyFor(bank.bankId,b.id))?.incorrect) - Number(!!records.get(keyFor(bank.bankId,a.id))?.incorrect))
   return pool.slice(0, f.count || pool.length).map(item => {
     if (isOrdering(item)) return { item, format: 'order', options: shuffle(item.items.map(i => i.label)) }
-    const format = mode === 'choice' || (mode === 'exam' && item.choices && f.formats.includes('choice') &&
+    const matching = f.group ? groupFormatsFor(f.group, item).filter(format => f.formats.includes(format)) : []
+    const format = mode === 'group' ? shuffle(matching)[0] : mode === 'choice' || (mode === 'exam' && item.choices && f.formats.includes('choice') &&
       (!f.formats.includes('text') || Math.random() < .5)) ? 'choice' :
       mode === 'flash' || mode === 'review' ? 'flash' : 'text'
     return { item, format, options: format === 'choice' ? shuffle(item.choices ?? []) : [] }

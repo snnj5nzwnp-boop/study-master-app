@@ -200,3 +200,6 @@ details p { margin-top:6px; font-size:.9rem }
 .empty-library p { color:#e3ecff }
 .empty-library .upload { background:#fff; color:#1d4096 }
 .select-label select { max-width:100% }
+
+.group-card .mode-info { overflow-wrap:anywhere }
+select[multiple] { appearance:auto; background-image:none; padding-right:11px }
